@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "ProfitAmbu",
+    "slug": "profitambu-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/profitambu-logo.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/profitambu-logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0a2b76"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.profitambu.mobile"
+    },
+    "android": {
+      "package": "com.profitambu.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/profitambu-logo.png",
+        "backgroundColor": "#0a2b76"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: auth-service
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+
+app:
+  auth:
+    login:
+      email: ${AUTH_LOGIN_EMAIL:}
+      password: ${AUTH_LOGIN_PASSWORD:}
+      tenant-id: ${AUTH_LOGIN_TENANT_ID:tenant-demo}
+      plan-code: ${AUTH_LOGIN_PLAN_CODE:STANDARD}
+  jwt:
+    secret: ${JWT_SECRET:}

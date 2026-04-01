@@ -1,0 +1,36 @@
+{
+  "name": "profitambu-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo/AppEntry",
+  "engines": {
+    "node": ">=20 <24"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
+    "eas:build:android": "eas build --platform android --profile production",
+    "eas:build:ios": "eas build --platform ios --profile production",
+    "eas:submit:android": "eas submit --platform android --profile production",
+    "eas:submit:ios": "eas submit --platform ios --profile production"
+  },
+  "dependencies": {
+    "expo": "~53.0.9",
+    "expo-linear-gradient": "~14.1.5",
+    "expo-status-bar": "~2.2.3",
+    "react": "19.0.0",
+    "react-native": "0.79.2",
+    "react-native-safe-area-context": "5.4.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.26.0",
+    "@types/node": "^22.14.1",
+    "@types/react-native": "^0.73.0",
+    "@types/react": "~19.0.10",
+    "eas-cli": "^16.18.0",
+    "typescript": "~5.8.3"
+  }
+}
