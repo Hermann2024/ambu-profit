@@ -20,6 +20,8 @@ public class PaymentProperties {
         private String successUrl;
         private String cancelUrl;
         private String portalReturnUrl;
+        private String sepaSuccessUrl;
+        private String sepaCancelUrl;
         private String currency = "eur";
 
         public String getSuccessUrl() {
@@ -46,6 +48,22 @@ public class PaymentProperties {
             this.portalReturnUrl = portalReturnUrl;
         }
 
+        public String getSepaSuccessUrl() {
+            return sepaSuccessUrl;
+        }
+
+        public void setSepaSuccessUrl(String sepaSuccessUrl) {
+            this.sepaSuccessUrl = sepaSuccessUrl;
+        }
+
+        public String getSepaCancelUrl() {
+            return sepaCancelUrl;
+        }
+
+        public void setSepaCancelUrl(String sepaCancelUrl) {
+            this.sepaCancelUrl = sepaCancelUrl;
+        }
+
         public String getCurrency() {
             return currency;
         }
@@ -57,6 +75,7 @@ public class PaymentProperties {
 
     public static class Stripe {
         private String secretKey;
+        private String webhookSecret;
 
         public String getSecretKey() {
             return secretKey;
@@ -64,6 +83,14 @@ public class PaymentProperties {
 
         public void setSecretKey(String secretKey) {
             this.secretKey = secretKey;
+        }
+
+        public String getWebhookSecret() {
+            return webhookSecret;
+        }
+
+        public void setWebhookSecret(String webhookSecret) {
+            this.webhookSecret = webhookSecret;
         }
     }
 }

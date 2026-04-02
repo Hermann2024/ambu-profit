@@ -50,6 +50,33 @@ type CheckoutResponse = {
   sessionId: string;
   stripeCheckoutUrl: string;
   upsellSuggestion: string;
+  initialPaymentMethod: string;
+};
+
+type CheckoutSessionStatus = {
+  sessionId: string;
+  checkoutStatus: string;
+  paymentStatus: string;
+  customerId: string | null;
+  subscriptionId: string | null;
+  planCode: string | null;
+  sepaMandateStatus: "card_required" | "pending_first_card_payment" | "active";
+  nextStepMessage: string;
+};
+
+type SepaSetupResponse = {
+  sessionId: string;
+  stripeCheckoutUrl: string;
+  currentMandateStatus: string;
+  message: string;
+};
+
+type SepaActivationResponse = {
+  customerId: string;
+  subscriptionId: string;
+  sepaMandateStatus: "card_required" | "pending_first_card_payment" | "active";
+  switchedNow: boolean;
+  message: string;
 };
 
 type TripCreateResponse = {
@@ -394,6 +421,18 @@ function ChartFrame({ children }: { children: ReactNode }) {
   return <div className="chart-frame">{children}</div>;
 }
 
+function SectionLead({ step, title, description }: { step: string; title: string; description: string }) {
+  return (
+    <div className="panel-head" style={{ gridColumn: "1 / -1" }}>
+      <div>
+        <small>{step}</small>
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </div>
+    </div>
+  );
+}
+
 function findCity(name: string) {
   return cityCatalog.find((city) => city.name.toLowerCase() === name.trim().toLowerCase()) ?? null;
 }
@@ -481,6 +520,9 @@ export function Dashboard() {
   const [ambulances, setAmbulances] = useState<AmbulanceLive[]>([]);
   const [checkoutPlan, setCheckoutPlan] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutSession, setCheckoutSession] = useState<CheckoutSessionStatus | null>(null);
+  const [sepaAction, setSepaAction] = useState<"setup" | "activate" | null>(null);
+  const [sepaMessage, setSepaMessage] = useState<string | null>(null);
   const [tripForm, setTripForm] = useState<ManualTripForm>(defaultTripForm);
   const [tripFormError, setTripFormError] = useState<string | null>(null);
   const [tripCreateResult, setTripCreateResult] = useState<TripCreateResponse | null>(null);
@@ -785,6 +827,71 @@ export function Dashboard() {
 
   useEffect(() => {
     const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api";
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get("session_id");
+    const checkoutStatus = params.get("checkout");
+    const sepaStatus = params.get("sepa_setup");
+
+    const loadCheckoutStatus = async () => {
+      if (!sessionId) {
+        return;
+      }
+
+      if (checkoutStatus === "success") {
+        try {
+          const response = await fetch(`${baseUrl}/payments/checkout/session?sessionId=${encodeURIComponent(sessionId)}`);
+          if (!response.ok) {
+            throw new Error("Le statut Stripe du checkout est indisponible.");
+          }
+          const payload = (await response.json()) as CheckoutSessionStatus;
+          setCheckoutSession(payload);
+          setSepaMessage(payload.nextStepMessage);
+        } catch (error) {
+          setCheckoutError(error instanceof Error ? error.message : "Le statut Stripe du checkout est indisponible.");
+        }
+      }
+
+      if (sepaStatus === "success") {
+        setSepaAction("activate");
+        try {
+          const response = await fetch(`${baseUrl}/payments/sepa/activate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId })
+          });
+          if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(errorText || "L'activation du mandat SEPA a echoue.");
+          }
+          const payload = (await response.json()) as SepaActivationResponse;
+          setSepaMessage(payload.message);
+          setCheckoutSession((current) => current ? {
+            ...current,
+            customerId: payload.customerId,
+            subscriptionId: payload.subscriptionId,
+            sepaMandateStatus: payload.sepaMandateStatus
+          } : current);
+        } catch (error) {
+          setCheckoutError(error instanceof Error ? error.message : "L'activation du mandat SEPA a echoue.");
+        } finally {
+          setSepaAction(null);
+        }
+      }
+
+      if (checkoutStatus === "canceled") {
+        setCheckoutError("Le checkout Stripe a ete annule.");
+      }
+
+      if (sepaStatus === "canceled") {
+        setCheckoutError("La configuration IBAN/SEPA a ete annulee.");
+      }
+    };
+
+    void loadCheckoutStatus();
+  }, []);
+
+  useEffect(() => {
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api";
     const stream = new EventSource(`${baseUrl}/ambulances/stream?tenantId=tenant-demo`);
 
     stream.addEventListener("fleet-snapshot", (event) => {
@@ -811,6 +918,7 @@ export function Dashboard() {
     const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api";
     setCheckoutPlan(planCode);
     setCheckoutError(null);
+    setSepaMessage(null);
 
     try {
       const response = await fetch(`${baseUrl}/payments/checkout`, {
@@ -837,6 +945,44 @@ export function Dashboard() {
       const message = error instanceof Error ? error.message : "Le checkout Stripe a echoue.";
       setCheckoutError(message);
       setCheckoutPlan(null);
+    }
+  };
+
+  const handleSepaSetup = async () => {
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api";
+    if (!checkoutSession?.customerId || !checkoutSession.subscriptionId) {
+      setCheckoutError("Les identifiants Stripe du client sont manquants pour configurer l'IBAN/SEPA.");
+      return;
+    }
+
+    setCheckoutError(null);
+    setSepaMessage(null);
+    setSepaAction("setup");
+
+    try {
+      const response = await fetch(`${baseUrl}/payments/sepa/setup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerId: checkoutSession.customerId,
+          subscriptionId: checkoutSession.subscriptionId
+        })
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || "La preparation du mandat SEPA a echoue.");
+      }
+
+      const payload = (await response.json()) as SepaSetupResponse;
+      if (!payload.stripeCheckoutUrl) {
+        throw new Error("URL Stripe absente pour la configuration IBAN/SEPA.");
+      }
+
+      window.location.href = payload.stripeCheckoutUrl;
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : "La preparation du mandat SEPA a echoue.");
+      setSepaAction(null);
     }
   };
 
@@ -947,22 +1093,22 @@ export function Dashboard() {
       </section>
       <section className="hero">
         <div>
-          <span className="eyebrow">SaaS ambulance nouvelle generation</span>
-          <h1>Piloter la marge de chaque course comme Uber pilote sa flotte.</h1>
+          <span className="eyebrow">Essai, abonnement, operations, croissance</span>
+          <h1>Transformer chaque course en marge, puis chaque marge en croissance multi-agences.</h1>
           <p>
-            ProfitAmbu centralise dispatch, profit live, analyse comparative jour/semaine/mois/annee
-            et recommandations commerciales pour les societes d&apos;ambulance.
+            ProfitAmbu aligne le meme parcours du debut a la fin: activer l&apos;abonnement, qualifier une mission,
+            la dispatcher, suivre sa rentabilite et convertir les bons resultats en croissance commerciale.
           </p>
           <div className="hero-actions">
-            <button className="primary">Demarrer l&apos;essai 14 jours</button>
-            <button className="secondary">Voir le dashboard Stripe</button>
+            <button className="primary">Activer l&apos;essai et le paiement</button>
+            <button className="secondary">Voir le parcours de marge</button>
           </div>
           <MobileAppCta />
         </div>
         <div className="hero-card">
-          <p>Profit en direct</p>
+          <p>Marge pilotee en direct</p>
           <strong>{liveProfit.toLocaleString("fr-FR")} EUR</strong>
-          <span>+8.4% vs moyenne hebdomadaire</span>
+          <span>De l&apos;abonnement jusqu&apos;a l&apos;execution terrain</span>
         </div>
       </section>
 
@@ -983,16 +1129,92 @@ export function Dashboard() {
           <small>heatmap +22%</small>
         </article>
         <article className="stat-card alert">
-          <span>Mode force de vente</span>
+          <span>Relais commercial prioritaire</span>
           <strong>Clinique Saint-Jean</strong>
           <small>{overview.salesModeMessage}</small>
         </article>
       </section>
 
+      <section className="pricing">
+        <div className="pricing-head">
+          <small>Etape 1</small>
+          <h2>Activer l'abonnement</h2>
+          <p>L&apos;entree se fait par carte bancaire, puis les renouvellements sont prepares en IBAN/SEPA pour le B2B.</p>
+          {checkoutError ? <small className="payment-error">{checkoutError}</small> : null}
+          {sepaMessage ? <small>{sepaMessage}</small> : null}
+        </div>
+        {checkoutSession ? (
+          <article className="comparison-card">
+            <h2>Paiement recurrent B2B</h2>
+            <p>
+              Le premier engagement valide l&apos;abonnement par carte. Juste apres, le client enregistre son IBAN pour
+              basculer les echeances suivantes en SEPA.
+            </p>
+            <div className="comparison-table">
+              <div className="comparison-row">
+                <span>Plan</span>
+                <strong>{checkoutSession.planCode ?? "-"}</strong>
+                <em>Checkout</em>
+                <em>{checkoutSession.checkoutStatus || "-"}</em>
+                <em>{checkoutSession.paymentStatus || "-"}</em>
+              </div>
+              <div className="comparison-row">
+                <span>Mandat IBAN/SEPA</span>
+                <strong>
+                  {checkoutSession.sepaMandateStatus === "active"
+                    ? "Actif"
+                    : checkoutSession.sepaMandateStatus === "pending_first_card_payment"
+                      ? "En attente apres 1er paiement carte"
+                      : "A configurer"}
+                </strong>
+                <em>Mode</em>
+                <em>Carte puis SEPA</em>
+                <em>Client Stripe pret</em>
+              </div>
+            </div>
+            {checkoutSession.sepaMandateStatus !== "active" ? (
+              <button onClick={() => void handleSepaSetup()} disabled={sepaAction !== null}>
+                {sepaAction === "setup"
+                  ? "Redirection SEPA..."
+                  : sepaAction === "activate"
+                    ? "Activation du mandat..."
+                    : "Configurer l'IBAN pour les renouvellements"}
+              </button>
+            ) : null}
+          </article>
+        ) : null}
+        <div className="pricing-grid">
+          {pricing.map((plan) => (
+            <article key={plan.code} className={plan.recommended ? "price-card featured" : "price-card"}>
+              <div className="price-top">
+                <span>{plan.code}</span>
+                {plan.recommended ? <b>Recommande</b> : null}
+              </div>
+              <strong>{plan.price} EUR/mois</strong>
+              {(planFeatures[plan.code] ?? []).map((feature) => (
+                <p key={feature}>{feature}</p>
+              ))}
+              <button onClick={() => void handleCheckout(plan.code)} disabled={checkoutPlan === plan.code}>
+                {checkoutPlan === plan.code
+                  ? "Redirection Stripe..."
+                  : plan.code === "PREMIUM"
+                    ? "Activer Premium"
+                    : "Activer ce plan"}
+              </button>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <section className="panel two-columns">
+        <SectionLead
+          step="Etape 2"
+          title="Qualifier une mission avant affectation"
+          description="Saisir la course, calculer la marge, puis decider si elle doit partir et avec quelle ambulance."
+        />
         <article className="comparison-card trip-form-card">
-          <h2>Saisie manuelle d&apos;une course</h2>
-          <p>Le patron ou le dispatcher peut saisir une mission puis lancer l&apos;analyse avant affectation.</p>
+          <h2>Saisir la mission a qualifier</h2>
+          <p>Le patron ou le dispatcher renseigne la mission pour estimer la marge avant toute affectation.</p>
           <div className="trip-form-grid">
             <label>
               <span>Point de depart</span>
@@ -1094,16 +1316,16 @@ export function Dashboard() {
           </div>
           <div className="trip-form-actions">
             <button className="secondary" onClick={() => void handleAnalyzeTrip()} disabled={tripAction !== null}>
-              {tripAction === "analyze" ? "Analyse..." : "Analyser la course"}
+              {tripAction === "analyze" ? "Qualification..." : "Qualifier la mission"}
             </button>
             <button className="primary" onClick={() => void handleCreateTrip()} disabled={tripAction !== null}>
-              {tripAction === "create" ? "Creation..." : "Creer la course"}
+              {tripAction === "create" ? "Creation..." : "Valider et creer la mission"}
             </button>
           </div>
           {tripFormError ? <small className="payment-error">{tripFormError}</small> : null}
         </article>
         <article className="comparison-card">
-          <h2>Resultat de la saisie</h2>
+          <h2>Decision pre-dispatch</h2>
           <div className="comparison-table">
             <div className="comparison-row">
               <span>Ambulance proposee</span>
@@ -1127,15 +1349,16 @@ export function Dashboard() {
               <em>{tripCreateResult?.profit ?? "-"}</em>
             </div>
           </div>
-          <p>Ce formulaire permet une saisie manuelle immediate avant automatisation des flux metier.</p>
+          <p>La mission passe de la qualification a la creation seulement si la marge et l&apos;affectation restent coherentes.</p>
         </article>
       </section>
 
       <section className="panel">
         <div className="panel-head">
           <div>
-            <h2>Evolution de la performance</h2>
-            <p>Basculer entre jour, semaine, mois et annee pour lire les tendances.</p>
+            <small>Etape 3</small>
+            <h2>Lire la performance apres execution</h2>
+            <p>Basculer entre jour, semaine, mois et annee pour relier les courses executees aux tendances de marge.</p>
           </div>
           <div className="tabs">
             {(["day", "week", "month", "year"] as Period[]).map((value) => (
@@ -1151,7 +1374,7 @@ export function Dashboard() {
         </div>
         <div className="chart-grid">
           <article className="chart-card">
-            <h3>Evolution du profit</h3>
+            <h3>Evolution de la marge</h3>
             <ChartFrame>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={remoteSeries[period]} margin={{ top: 16, right: 16, bottom: 8, left: 0 }}>
@@ -1178,7 +1401,7 @@ export function Dashboard() {
             </ChartFrame>
           </article>
           <article className="chart-card">
-            <h3>CA compare au profit</h3>
+            <h3>CA compare a la marge</h3>
             <ChartFrame>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={remoteSeries[period]} margin={{ top: 16, right: 16, bottom: 8, left: 0 }}>
@@ -1210,8 +1433,13 @@ export function Dashboard() {
       </section>
 
       <section className="panel two-columns">
+        <SectionLead
+          step="Etape 3 bis"
+          title="Comparer ce qui a ete execute"
+          description="Lire les ecarts jour, semaine, mois et annee pour confirmer que les decisions prises tiennent dans le temps."
+        />
         <article className="chart-card">
-          <h2>Comparatifs strategiques</h2>
+          <h2>Comparatifs de performance</h2>
           <ChartFrame>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
@@ -1231,7 +1459,7 @@ export function Dashboard() {
           </ChartFrame>
         </article>
         <article className="comparison-card">
-          <h2>Jour vs semaine vs mois vs annee</h2>
+          <h2>Lecture des ecarts temporels</h2>
           <div className="comparison-table">
             {remoteComparisons.map((item) => (
               <div key={item.metric} className="comparison-row">
@@ -1247,12 +1475,17 @@ export function Dashboard() {
       </section>
 
       <section className="panel two-columns">
+        <SectionLead
+          step="Etape 4"
+          title="Piloter le terrain en direct"
+          description="Observer la flotte, confirmer la recommandation pre-dispatch et traiter les risques terrain."
+        />
         <article className="map-card">
-          <h2>Vue operationnelle live</h2>
+          <h2>Vue flotte et missions en direct</h2>
           <OperationsMap ambulances={ambulances} dispatchCandidate={dispatch.recommendedAmbulance} />
         </article>
         <article className="insights-card">
-          <h2>GPS et rentabilite pre-dispatch</h2>
+          <h2>Recommendation terrain avant depart</h2>
           {dispatch.recommendedAmbulance ? (
             <div className="dispatch-card">
               <strong>{dispatch.recommendedAmbulance.label}</strong>
@@ -1262,21 +1495,26 @@ export function Dashboard() {
               <p>Profit estime: {dispatch.recommendedAmbulance.estimatedProfit} EUR</p>
               <p>Score dispatch: {dispatch.recommendedAmbulance.dispatchScore}/100</p>
               <p>Routing provider: {dispatch.recommendedAmbulance.routeProvider}</p>
-              <p>{dispatch.isProfitable ? "Mission rentable avant affectation." : "Mission a risque de faible marge."}</p>
+              <p>{dispatch.isProfitable ? "Mission defendable avant envoi terrain." : "Mission a risque avant envoi terrain."}</p>
             </div>
           ) : null}
           <ul>
-            <li>Une course descend sous 15% de marge: reaffectation proposee en 1 clic.</li>
-            <li>Une ambulance inactive depuis 22 min: relance dispatcher immediate.</li>
-            <li>Pic prevu entre 17h et 19h: positionnement recommande sur Lyon Est.</li>
-            <li>Upsell automatique: passage Standard vers Premium apres saturation multi-agences.</li>
+            <li>Si une mission passe sous 15% de marge, une reaffectation est proposee.</li>
+            <li>Si une ambulance reste inactive trop longtemps, le dispatcher est relance.</li>
+            <li>Si le trafic grimpe entre 17h et 19h, un repositionnement est recommande.</li>
+            <li>Si la demande sature, l&apos;upsell vers l&apos;offre superieure est declenche.</li>
           </ul>
         </article>
       </section>
 
       <section className="panel two-columns">
+        <SectionLead
+          step="Etape 5"
+          title="Arbitrer la rentabilite"
+          description="Transformer les signaux operationnels en decisions de marge, puis remonter les alertes a traiter."
+        />
         <article className="comparison-card">
-          <h2>Simulation avant acceptation</h2>
+          <h2>Decision de marge finale</h2>
           <div className="comparison-table">
             <div className="comparison-row">
               <span>Decision</span>
@@ -1290,7 +1528,7 @@ export function Dashboard() {
           <p>{brief.topAction}</p>
         </article>
         <article className="comparison-card">
-          <h2>Alertes de non-rentabilite</h2>
+          <h2>Alertes marge et correction</h2>
           <div className="comparison-table">
             {profitAlerts.map((alert) => (
               <div key={alert.tripId} className="comparison-row">
@@ -1306,8 +1544,13 @@ export function Dashboard() {
       </section>
 
       <section className="panel two-columns">
+        <SectionLead
+          step="Etape 6"
+          title="Convertir la performance en croissance"
+          description="Suivre les prescripteurs, les opportunites et le benchmark pour relier l'operationnel au commercial."
+        />
         <article className="comparison-card">
-          <h2>CRM prescripteurs</h2>
+          <h2>Prescripteurs qui alimentent le pipeline</h2>
           <div className="comparison-table">
             {prescribers.map((item) => (
               <div key={item.id} className="comparison-row">
@@ -1321,7 +1564,7 @@ export function Dashboard() {
           </div>
         </article>
         <article className="comparison-card">
-          <h2>Opportunites commerciales</h2>
+          <h2>Opportunites a convertir</h2>
           <div className="comparison-table">
             {opportunities.map((item) => (
               <div key={item.account} className="comparison-row">
@@ -1339,7 +1582,8 @@ export function Dashboard() {
       <section className="panel">
         <div className="panel-head">
           <div>
-            <h2>Benchmark multi-agences</h2>
+            <small>Etape 7</small>
+            <h2>Consolider au niveau multi-agences</h2>
             <p>{brief.risk}</p>
           </div>
         </div>
@@ -1356,34 +1600,6 @@ export function Dashboard() {
         </div>
       </section>
 
-      <section className="pricing">
-        <div className="pricing-head">
-          <h2>Abonnements SaaS</h2>
-          <p>Essai gratuit 14 jours, Stripe Checkout, portail client et upsell automatique.</p>
-          {checkoutError ? <small className="payment-error">{checkoutError}</small> : null}
-        </div>
-        <div className="pricing-grid">
-          {pricing.map((plan) => (
-            <article key={plan.code} className={plan.recommended ? "price-card featured" : "price-card"}>
-              <div className="price-top">
-                <span>{plan.code}</span>
-                {plan.recommended ? <b>Recommande</b> : null}
-              </div>
-              <strong>{plan.price} EUR/mois</strong>
-              {(planFeatures[plan.code] ?? []).map((feature) => (
-                <p key={feature}>{feature}</p>
-              ))}
-              <button onClick={() => void handleCheckout(plan.code)} disabled={checkoutPlan === plan.code}>
-                {checkoutPlan === plan.code
-                  ? "Redirection Stripe..."
-                  : plan.code === "PREMIUM"
-                    ? "Choisir Premium"
-                    : "Choisir ce plan"}
-              </button>
-            </article>
-          ))}
-        </div>
-      </section>
     </main>
   );
 }
