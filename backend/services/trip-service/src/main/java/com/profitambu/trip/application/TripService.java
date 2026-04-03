@@ -8,6 +8,8 @@ import com.profitambu.trip.domain.TripStatus;
 import com.profitambu.trip.persistence.TripEntity;
 import com.profitambu.trip.persistence.TripRepository;
 import com.profitambu.trip.web.dto.TripRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +20,8 @@ import java.util.UUID;
 
 @Service
 public class TripService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(TripService.class);
 
     private final TripRepository tripRepository;
     private final KafkaTemplate<String, Object> kafkaTemplate;
@@ -55,18 +59,22 @@ public class TripService {
         entity.setCreatedAt(Instant.now());
         tripRepository.save(entity);
 
-        kafkaTemplate.send("trip.profit.updated", tripId, new TripProfitUpdatedEvent(
-                request.tenantId(),
-                tripId,
-                request.ambulanceId(),
-                request.employeeId(),
-                breakdown.revenue(),
-                breakdown.fuelCost(),
-                breakdown.laborCost(),
-                breakdown.variableCost(),
-                breakdown.profit(),
-                Instant.now()
-        ));
+        try {
+            kafkaTemplate.send("trip.profit.updated", tripId, new TripProfitUpdatedEvent(
+                    request.tenantId(),
+                    tripId,
+                    request.ambulanceId(),
+                    request.employeeId(),
+                    breakdown.revenue(),
+                    breakdown.fuelCost(),
+                    breakdown.laborCost(),
+                    breakdown.variableCost(),
+                    breakdown.profit(),
+                    Instant.now()
+            ));
+        } catch (Exception exception) {
+            LOGGER.warn("Skipping trip.profit.updated publication for trip {} because Kafka is unavailable", tripId, exception);
+        }
 
         return Map.of("tripId", tripId, "status", entity.getStatus(), "profit", breakdown.profit(), "breakdown", breakdown);
     }

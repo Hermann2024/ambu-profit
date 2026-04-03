@@ -88,9 +88,10 @@ public class AmbulanceService implements CommandLineRunner {
         if (repository.count() > 0) {
             return;
         }
-        seed("ambu-01", "tenant-demo", "Ambulance 01", AmbulanceStatus.ON_TRIP, "Lyon Centre", 45.7640, 4.8357, 91);
-        seed("ambu-02", "tenant-demo", "Ambulance 02", AmbulanceStatus.IDLE, "Bron", 45.7333, 4.9139, 63);
-        seed("ambu-03", "tenant-demo", "Ambulance 03", AmbulanceStatus.IDLE, "Villeurbanne", 45.7719, 4.8902, 87);
+
+        seed("ambu-01", "tenant-demo", "Ambulance Lille 01", AmbulanceStatus.ON_TRIP, "Lille Centre", 50.62925, 3.057256, 91);
+        seed("ambu-02", "tenant-demo", "Ambulance Roubaix 02", AmbulanceStatus.IDLE, "Roubaix", 50.692705, 3.17456, 63);
+        seed("ambu-03", "tenant-demo", "Ambulance Lens 03", AmbulanceStatus.IDLE, "Lens", 50.43194, 2.83394, 87);
     }
 
     private void seed(String id, String tenantId, String label, AmbulanceStatus status, String zone, double latitude, double longitude, int profitabilityScore) {

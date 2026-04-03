@@ -13,6 +13,7 @@ mobile/.expo/
 mobile/dist/
 
 backend/**/target/
+backend/**/.data/
 
 *.log
 *.err.log

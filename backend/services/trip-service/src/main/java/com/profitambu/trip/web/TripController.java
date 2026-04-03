@@ -41,7 +41,7 @@ public class TripController {
     }
 
     @GetMapping("/live")
-    public List<Map<String, Object>> liveTrips(@RequestParam(defaultValue = "tenant-demo") String tenantId) {
+    public List<Map<String, Object>> liveTrips(@RequestParam(name = "tenantId", defaultValue = "tenant-demo") String tenantId) {
         List<Map<String, Object>> trips = tripService.listRecentTrips(tenantId);
         if (!trips.isEmpty()) {
             return trips;

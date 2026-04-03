@@ -52,7 +52,7 @@ public class AnalyticsController {
     }
 
     @GetMapping("/timeseries")
-    public Map<String, Object> timeseries(@RequestParam(defaultValue = "day") String period) {
+    public Map<String, Object> timeseries(@RequestParam(name = "period", defaultValue = "day") String period) {
         return switch (period) {
             case "week" -> Map.of("period", "week", "labels", List.of("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"), "profit", List.of(1220, 1340, 1190, 1420, 1560, 1110, 980), "revenue", List.of(3100, 3360, 2980, 3510, 3890, 2840, 2500));
             case "month" -> Map.of("period", "month", "labels", List.of("S1", "S2", "S3", "S4"), "profit", List.of(8200, 9100, 8750, 9630), "revenue", List.of(21400, 22850, 22110, 24020));
