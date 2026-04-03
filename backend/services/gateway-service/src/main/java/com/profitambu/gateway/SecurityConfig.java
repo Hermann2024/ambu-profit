@@ -27,7 +27,7 @@ public class SecurityConfig {
                 .authorizeExchange(exchange -> exchange
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers("/actuator/**", "/api/auth/**", "/api/cpam/auth/**").permitAll()
-                        .pathMatchers(HttpMethod.GET, "/api/analytics/**", "/api/payments/plans", "/api/users/prescribers", "/api/users/sales-opportunities", "/api/notifications/profit-alerts", "/api/ambulances", "/api/ambulances/stream").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/analytics/**", "/api/payments/plans", "/api/payments/checkout/session", "/api/users/prescribers", "/api/users/sales-opportunities", "/api/notifications/profit-alerts", "/api/ambulances", "/api/ambulances/stream").permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/trips", "/api/trips/dispatch/evaluate", "/api/trips/simulate/profit", "/api/payments/checkout").permitAll()
                         .anyExchange().authenticated()
                 )

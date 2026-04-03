@@ -46,7 +46,7 @@ public class PaymentController {
     }
 
     @GetMapping("/checkout/session")
-    public StripeBillingService.CheckoutSessionStatus checkoutSession(@RequestParam String sessionId) {
+    public StripeBillingService.CheckoutSessionStatus checkoutSession(@RequestParam(name = "sessionId") String sessionId) {
         return stripeBillingService.getCheckoutSessionStatus(sessionId);
     }
 

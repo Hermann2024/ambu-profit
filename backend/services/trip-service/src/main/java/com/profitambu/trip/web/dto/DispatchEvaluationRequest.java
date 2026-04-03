@@ -1,5 +1,7 @@
 package com.profitambu.trip.web.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 
 public record DispatchEvaluationRequest(
@@ -8,9 +10,9 @@ public record DispatchEvaluationRequest(
         double pickupLongitude,
         double dropoffLatitude,
         double dropoffLongitude,
-        BigDecimal expectedRevenue,
-        BigDecimal fuelCostPerKm,
-        BigDecimal hourlyLaborCost,
-        BigDecimal variableCost
+        @NotNull BigDecimal expectedRevenue,
+        @NotNull BigDecimal fuelCostPerKm,
+        @NotNull BigDecimal hourlyLaborCost,
+        @NotNull BigDecimal variableCost
 ) {
 }
