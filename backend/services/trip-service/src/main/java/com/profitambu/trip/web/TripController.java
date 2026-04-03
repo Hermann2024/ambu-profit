@@ -1,6 +1,7 @@
 package com.profitambu.trip.web;
 
 import com.profitambu.common.events.TripProfitUpdatedEvent;
+import jakarta.validation.Valid;
 import com.profitambu.trip.application.TripService;
 import com.profitambu.trip.application.DispatchAdvisorService;
 import com.profitambu.trip.application.ProfitSimulationService;
@@ -36,12 +37,12 @@ public class TripController {
     }
 
     @PostMapping
-    public Map<String, Object> createTrip(@RequestBody TripRequest request) {
+    public Map<String, Object> createTrip(@Valid @RequestBody TripRequest request) {
         return tripService.createTrip(request);
     }
 
     @GetMapping("/live")
-    public List<Map<String, Object>> liveTrips(@RequestParam(defaultValue = "tenant-demo") String tenantId) {
+    public List<Map<String, Object>> liveTrips(@RequestParam(name = "tenantId", defaultValue = "tenant-demo") String tenantId) {
         List<Map<String, Object>> trips = tripService.listRecentTrips(tenantId);
         if (!trips.isEmpty()) {
             return trips;
@@ -53,12 +54,12 @@ public class TripController {
     }
 
     @PostMapping("/dispatch/evaluate")
-    public Map<String, Object> evaluateDispatch(@RequestBody DispatchEvaluationRequest request) {
+    public Map<String, Object> evaluateDispatch(@Valid @RequestBody DispatchEvaluationRequest request) {
         return dispatchAdvisorService.evaluate(request);
     }
 
     @PostMapping("/simulate/profit")
-    public Map<String, Object> simulateProfit(@RequestBody ProfitSimulationRequest request) {
+    public Map<String, Object> simulateProfit(@Valid @RequestBody ProfitSimulationRequest request) {
         return profitSimulationService.simulate(request);
     }
 }

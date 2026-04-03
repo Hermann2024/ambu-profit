@@ -5,19 +5,26 @@ spring:
   application:
     name: trip-service
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/profitambu_trip}
-    username: ${DB_USERNAME:profitambu}
-    password: ${DB_PASSWORD:profitambu}
+    url: ${DB_URL:jdbc:h2:file:./.data/trip-service-db;MODE=PostgreSQL;AUTO_SERVER=TRUE}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: update
     properties:
       hibernate:
         format_sql: true
+  h2:
+    console:
+      enabled: true
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:1000}
+        request.timeout.ms: ${KAFKA_REQUEST_TIMEOUT_MS:1000}
+        delivery.timeout.ms: ${KAFKA_DELIVERY_TIMEOUT_MS:2000}
 
 eureka:
   client:

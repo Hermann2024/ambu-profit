@@ -18,8 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import javax.crypto.SecretKey;
+import java.io.IOException;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
@@ -45,8 +48,9 @@ public class AuthController {
             @Value("${app.auth.login.plan-code:STANDARD}") String loginPlanCode,
             KafkaTemplate<String, Object> kafkaTemplate
     ) {
-        validateJwtSecret(jwtSecret);
-        this.secretKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        String resolvedJwtSecret = resolveJwtSecret(jwtSecret);
+        validateJwtSecret(resolvedJwtSecret);
+        this.secretKey = Keys.hmacShaKeyFor(resolvedJwtSecret.getBytes(StandardCharsets.UTF_8));
         this.kafkaTemplate = kafkaTemplate;
         this.loginEmail = loginEmail;
         this.loginPassword = loginPassword;
@@ -89,6 +93,29 @@ public class AuthController {
     private static void validateJwtSecret(String jwtSecret) {
         if (jwtSecret == null || jwtSecret.isBlank() || "profit-ambu-jwt-secret-profit-ambu-jwt-secret".equals(jwtSecret)) {
             throw new IllegalStateException("JWT_SECRET must be configured with a non-default value");
+        }
+    }
+
+    private static String resolveJwtSecret(String jwtSecret) {
+        if (jwtSecret != null && !jwtSecret.isBlank()) {
+            return jwtSecret;
+        }
+
+        Path envFile = Path.of(".env.local");
+        if (!Files.exists(envFile)) {
+            return jwtSecret;
+        }
+
+        try {
+            return Files.readAllLines(envFile).stream()
+                    .map(String::trim)
+                    .filter(line -> !line.isEmpty() && !line.startsWith("#"))
+                    .filter(line -> line.startsWith("JWT_SECRET="))
+                    .map(line -> line.substring("JWT_SECRET=".length()).trim())
+                    .findFirst()
+                    .orElse(jwtSecret);
+        } catch (IOException exception) {
+            return jwtSecret;
         }
     }
 

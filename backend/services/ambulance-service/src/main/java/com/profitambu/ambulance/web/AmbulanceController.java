@@ -25,20 +25,20 @@ public class AmbulanceController {
     }
 
     @GetMapping
-    public List<Map<String, Object>> list(@RequestParam(defaultValue = "tenant-demo") String tenantId) {
+    public List<Map<String, Object>> list(@RequestParam(name = "tenantId", defaultValue = "tenant-demo") String tenantId) {
         return ambulanceService.list(tenantId);
     }
 
     @PutMapping("/{ambulanceId}/location")
     public Map<String, Object> updateLocation(
-            @PathVariable String ambulanceId,
+            @PathVariable("ambulanceId") String ambulanceId,
             @RequestBody AmbulanceLocationUpdateRequest request
     ) {
         return ambulanceService.upsertLocation(ambulanceId, request);
     }
 
     @GetMapping("/stream")
-    public SseEmitter stream(@RequestParam(defaultValue = "tenant-demo") String tenantId) {
+    public SseEmitter stream(@RequestParam(name = "tenantId", defaultValue = "tenant-demo") String tenantId) {
         return ambulanceService.stream(tenantId);
     }
 }

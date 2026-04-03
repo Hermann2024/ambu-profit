@@ -1,13 +1,15 @@
 package com.profitambu.trip.web.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 
 public record ProfitSimulationRequest(
-        BigDecimal expectedRevenue,
-        BigDecimal estimatedDistanceKm,
-        BigDecimal estimatedDurationMinutes,
-        BigDecimal fuelCostPerKm,
-        BigDecimal hourlyLaborCost,
-        BigDecimal variableCost
+        @NotNull BigDecimal expectedRevenue,
+        @NotNull BigDecimal estimatedDistanceKm,
+        @NotNull BigDecimal estimatedDurationMinutes,
+        @NotNull BigDecimal fuelCostPerKm,
+        @NotNull BigDecimal hourlyLaborCost,
+        @NotNull BigDecimal variableCost
 ) {
 }
