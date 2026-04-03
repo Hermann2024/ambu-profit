@@ -165,16 +165,34 @@ type Brief = {
 type Prescriber = {
   id: string;
   name: string;
+  type?: string;
+  zone?: string;
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  ownerName?: string;
+  status?: string;
+  nextAction?: string;
+  nextActionDueAt?: string;
   monthlyRevenue: number;
   monthlyProfit: number;
   missions: number;
   trend: string;
+  notes?: string;
 };
 
 type SalesOpportunity = {
+  id?: string;
+  accountId?: string;
   account: string;
   action: string;
   impact: string;
+  stage?: string;
+  probability?: number;
+  ownerName?: string;
+  nextStep?: string;
+  closeTargetDate?: string;
+  zone?: string;
 };
 
 type Benchmark = {
@@ -1558,7 +1576,9 @@ export function Dashboard() {
                 <strong>{item.monthlyProfit} EUR</strong>
                 <em>{item.monthlyRevenue} EUR</em>
                 <em>{item.missions} missions</em>
-                <em>{item.trend}</em>
+                <em>{item.status ?? item.trend}</em>
+                <em>{item.contactName ?? item.trend}</em>
+                <em>{item.nextAction ?? item.trend}</em>
               </div>
             ))}
           </div>
@@ -1567,12 +1587,12 @@ export function Dashboard() {
           <h2>Opportunites a convertir</h2>
           <div className="comparison-table">
             {opportunities.map((item) => (
-              <div key={item.account} className="comparison-row">
+              <div key={item.id ?? item.account} className="comparison-row">
                 <span>{item.account}</span>
                 <strong>{item.impact}</strong>
                 <em>{item.action}</em>
-                <em>{brief.salesOpportunity}</em>
-                <em>Priorite haute</em>
+                <em>{item.nextStep ?? brief.salesOpportunity}</em>
+                <em>{item.stage ?? "Priorite haute"}</em>
               </div>
             ))}
           </div>

@@ -62,16 +62,34 @@ export type Brief = {
 export type Prescriber = {
   id: string;
   name: string;
+  type?: string;
+  zone?: string;
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  ownerName?: string;
+  status?: string;
+  nextAction?: string;
+  nextActionDueAt?: string;
   monthlyRevenue: number;
   monthlyProfit: number;
   missions: number;
   trend: string;
+  notes?: string;
 };
 
 export type SalesOpportunity = {
+  id?: string;
+  accountId?: string;
   account: string;
   action: string;
   impact: string;
+  stage?: string;
+  probability?: number;
+  ownerName?: string;
+  nextStep?: string;
+  closeTargetDate?: string;
+  zone?: string;
 };
 
 export type Benchmark = {

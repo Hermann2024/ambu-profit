@@ -169,7 +169,10 @@ export function FleetSections({ snapshot }: { snapshot: DashboardSnapshot }) {
             <Text style={uiStyles.rowTitle}>{prescriber.name}</Text>
             <Text style={uiStyles.rowValue}>{formatCurrency(prescriber.monthlyProfit)}</Text>
             <Text style={uiStyles.rowMeta}>
-              {prescriber.missions} missions | Tendance {prescriber.trend}
+              {prescriber.status ?? "ACTIF"} | {prescriber.contactName ?? "Contact a qualifier"}
+            </Text>
+            <Text style={uiStyles.rowMeta}>
+              {prescriber.missions} missions | {prescriber.nextAction ?? `Tendance ${prescriber.trend}`}
             </Text>
           </View>
         ))}
